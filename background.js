@@ -15,7 +15,8 @@ function sanitizeUrl(url) {
 
     parsed.search = keepParams.toString();
     return parsed.toString();
-  } catch {
+  } catch (e) {
+    console.warn("[PPH:bg] sanitizeUrl error:", e);
     return url;
   }
 }
@@ -58,10 +59,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const key = sanitizeUrl(payload.pageUrl || "");
 
       if (!key || !Number.isFinite(payload.price)) {
+        console.warn("[PPH:bg] RECORD_PRICE ← invalid payload", { key, price: payload.price });
         sendResponse({ ok: false, reason: "invalid-payload" });
         return;
       }
-
       const history = await getHistory();
       const current = ensureShape(history[key]);
       const now = Date.now();
@@ -91,19 +92,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       history[key] = current;
       await setHistory(history);
 
-      sendResponse({
-        ok: true,
-        key,
-        count: current.entries.length,
-        latest: current.entries[current.entries.length - 1]
-      });
+      const recordResp = { ok: true, key, count: current.entries.length, latest: current.entries[current.entries.length - 1] };
+      sendResponse(recordResp);
       return;
     }
 
     if (message?.type === "GET_HISTORY") {
       const key = sanitizeUrl(message.pageUrl || "");
       const history = await getHistory();
-      sendResponse({ ok: true, key, item: history[key] || null });
+      const item = history[key] || null;
+      sendResponse({ ok: true, key, item });
       return;
     }
 
@@ -126,6 +124,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const hostname = (message.hostname || "").trim().toLowerCase();
       const config = message.config || {};
       if (!hostname) {
+        console.warn("[PPH:bg] SET_DOMAIN_CONFIG ← missing hostname");
         sendResponse({ ok: false, reason: "missing-hostname" });
         return;
       }
@@ -143,7 +142,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
     if (message?.type === "GET_DOMAIN_CONFIGS") {
       const data = await chrome.storage.local.get("domainConfigs");
-      sendResponse({ ok: true, domainConfigs: data.domainConfigs || {} });
+      const domainConfigs = data.domainConfigs || {};
+      sendResponse({ ok: true, domainConfigs });
       return;
     }
 
@@ -157,10 +157,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return;
     }
 
+    console.warn("[PPH:bg] unknown message type:", message?.type);
     sendResponse({ ok: false, reason: "unknown-message" });
   };
 
   run().catch((error) => {
+    console.error("[PPH:bg] unhandled error:", error);
     sendResponse({ ok: false, reason: String(error) });
   });
 

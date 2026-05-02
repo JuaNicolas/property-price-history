@@ -1,29 +1,35 @@
 async function getDomainConfigs() {
+  console.log("[PPH:opts] getDomainConfigs →");
   const response = await chrome.runtime.sendMessage({ type: "GET_DOMAIN_CONFIGS" });
-  return response?.domainConfigs || {};
+  const configs = response?.domainConfigs || {};
+  console.log("[PPH:opts] getDomainConfigs ← hosts:", Object.keys(configs));
+  return configs;
 }
 
 async function setDomainConfig(hostname, config) {
-  return chrome.runtime.sendMessage({
+  const response = await chrome.runtime.sendMessage({
     type: "SET_DOMAIN_CONFIG",
     hostname,
     config
   });
+  return response;
 }
 
 async function deleteDomainConfig(hostname) {
-  return chrome.runtime.sendMessage({
+  const response = await chrome.runtime.sendMessage({
     type: "DELETE_DOMAIN_CONFIG",
     hostname
   });
+  return response;
 }
 
 function normalizeHostname(hostname) {
-  return hostname
+  const normalized = hostname
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/\/.*/, "");
+  return normalized;
 }
 
 async function guessActiveHostname() {
@@ -36,6 +42,7 @@ async function guessActiveHostname() {
   try {
     return new URL(url).hostname;
   } catch {
+    console.warn("[PPH:opts] guessActiveHostname ← failed to parse URL:", url);
     return "";
   }
 }
@@ -43,6 +50,7 @@ async function guessActiveHostname() {
 function renderConfigs(configs) {
   const list = document.getElementById("config-list");
   if (!list) {
+    console.warn("[PPH:opts] renderConfigs ← config-list element not found");
     return;
   }
 
@@ -90,6 +98,7 @@ document.getElementById("config-form")?.addEventListener("submit", async (event)
   const titleSelector = (titleSelectorInput?.value || "").trim();
 
   if (!hostname || !priceSelector) {
+    console.warn("[PPH:opts] config-form ← validation failed: missing hostname or priceSelector");
     alert("Hostname and price selector are required.");
     return;
   }

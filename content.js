@@ -2,7 +2,6 @@ let hasInitialized = false;
 let latestParsed = null;
 
 function sanitizeUrl(url) {
-  console.log("[PPH] sanitizeUrl →", url);
   try {
     const parsed = new URL(url);
     parsed.hash = "";
@@ -16,9 +15,7 @@ function sanitizeUrl(url) {
     }
 
     parsed.search = keepParams.toString();
-    const sanitized = parsed.toString();
-    console.log("[PPH] sanitizeUrl ← ", sanitized);
-    return sanitized;
+    return parsed.toString();
   } catch (e) {
     console.warn("[PPH] sanitizeUrl error:", e);
     return url;
@@ -26,20 +23,30 @@ function sanitizeUrl(url) {
 }
 
 function parsePriceText(text) {
-  console.log("[PPH] parsePriceText → input length:", text?.length ?? 0);
   if (!text) {
-    console.log("[PPH] parsePriceText ← null (empty input)");
     return null;
+  }
+
+  function normalizeCurrencyToken(token) {
+    const value = (token || "").trim().toUpperCase();
+    const map = {
+      "$": "USD",
+      "€": "EUR",
+      USD: "USD",
+      EUR: "EUR"
+    };
+    return map[value] || value;
   }
 
   const normalized = text.replace(/\u00A0/g, " ").trim();
-  const match = normalized.match(/([$€£]|USD|EUR|GBP|S\/?|R\$|CLP|COP|ARS)?\s*([0-9][0-9.,\s]{2,})/i);
+  const match = normalized.match(
+    /(?:([$€]|USD|EUR)\s*)?([0-9][0-9.,\s]{2,})(?:\s*([$€]|USD|EUR))?/i,
+  );
   if (!match) {
-    console.log("[PPH] parsePriceText ← null (no price pattern matched)");
     return null;
   }
 
-  const currency = (match[1] || "").toUpperCase();
+  const currency = normalizeCurrencyToken(match[1] || match[3] || "");
   let numberPart = (match[2] || "").replace(/\s+/g, "");
 
   const lastComma = numberPart.lastIndexOf(",");
@@ -57,7 +64,8 @@ function parsePriceText(text) {
       const chunks = numberPart.split(sep);
       const looksDecimal = chunks[chunks.length - 1].length === 2;
       if (looksDecimal) {
-        numberPart = chunks.slice(0, -1).join("") + "." + chunks[chunks.length - 1];
+        numberPart =
+          chunks.slice(0, -1).join("") + "." + chunks[chunks.length - 1];
       } else {
         numberPart = chunks.join("");
       }
@@ -66,64 +74,46 @@ function parsePriceText(text) {
 
   const price = Number(numberPart);
   if (!Number.isFinite(price)) {
-    console.log("[PPH] parsePriceText ← null (parsed NaN from:", numberPart, ")");
     return null;
   }
 
-  const result = { price, currency, raw: normalized };
-  console.log("[PPH] parsePriceText ←", result);
-  return result;
+  return { price, currency, raw: normalized };
 }
 
 function isLikelyPropertyPage() {
   const text = document.body?.innerText?.slice(0, 3000).toLowerCase() || "";
-  const keywords = ["piso en venta"];
-  const matched = keywords.find((k) => text.includes(k));
-  console.log("[PPH] isLikelyPropertyPage ←", !!matched, matched ? `(matched: "${matched}")` : "(no keyword found)");
-  return !!matched;
+  const keywords = ["piso en venta", "piso", "chalet", "adosado"];
+  return keywords.some((k) => text.includes(k));
 }
 
 async function getDomainConfig() {
   const hostname = location.hostname.toLowerCase();
-  console.log("[PPH] getDomainConfig → hostname:", hostname);
-  const response = await chrome.runtime.sendMessage({ type: "GET_DOMAIN_CONFIGS" });
+  const response = await chrome.runtime.sendMessage({
+    type: "GET_DOMAIN_CONFIGS",
+  });
   if (!response?.ok) {
     console.warn("[PPH] getDomainConfig ← failed to get configs");
     return null;
   }
-  const config = response.domainConfigs[hostname] || null;
-  console.log("[PPH] getDomainConfig ←", config ?? "no config for this hostname");
-  return config;
+  return response.domainConfigs[hostname] || null;
 }
 
 function findTextBySelector(selector) {
-  console.log("[PPH] findTextBySelector → selector:", selector);
   if (!selector) {
     return "";
   }
   const el = document.querySelector(selector);
-  const text = el?.textContent?.trim() || "";
-  console.log("[PPH] findTextBySelector ←", el ? `"${text.slice(0, 80)}"` : "element not found");
-  return text;
+  return el?.textContent?.trim() || "";
 }
 
 function detectPriceFromDom(customSelector) {
   const selectors = [
     customSelector,
-    "[itemprop='price']",
-    "meta[property='product:price:amount']",
-    "[data-testid*='price']",
-    "[class*='price']",
-    "[id*='price']",
-    ".price",
-    "h2",
-    "h1"
+    "#mortgages > div.ide-box-detail.overlay-box.auction-box-detail > div > article > section > p:nth-child(1) > strong",
   ].filter(Boolean);
 
-  console.log("[PPH] detectPriceFromDom → trying", selectors.length, "selectors");
   for (const selector of selectors) {
     const el = document.querySelector(selector);
-    console.log("[PPH] detectPriceFromDom   selector:", selector, "→ found:", !!el);
     if (!el) {
       continue;
     }
@@ -131,16 +121,13 @@ function detectPriceFromDom(customSelector) {
     const text = el.getAttribute("content") || el.textContent || "";
     const parsed = parsePriceText(text);
     if (parsed && parsed.price > 1000) {
-      console.log("[PPH] detectPriceFromDom ← match via selector:", selector, parsed);
       return { ...parsed, source: `selector:${selector}` };
     }
   }
 
-  console.log("[PPH] detectPriceFromDom   no selector matched, trying full page text fallback");
   const fallbackText = document.body?.innerText?.slice(0, 8000) || "";
   const parsed = parsePriceText(fallbackText);
   if (parsed && parsed.price > 1000) {
-    console.log("[PPH] detectPriceFromDom ← match via page-text fallback:", parsed);
     return { ...parsed, source: "page-text" };
   }
 
@@ -157,7 +144,7 @@ function formatMoney(value, currency) {
     return new Intl.NumberFormat(undefined, {
       style: currency ? "currency" : "decimal",
       currency: currency || undefined,
-      maximumFractionDigits: 0
+      maximumFractionDigits: 0,
     }).format(value);
   } catch {
     return `${currency ? `${currency} ` : ""}${Math.round(value).toLocaleString()}`;
@@ -166,10 +153,14 @@ function formatMoney(value, currency) {
 
 function ensureWidget() {
   if (document.getElementById("pph-widget")) {
-    console.log("[PPH] ensureWidget → widget already present");
     return;
   }
-  console.log("[PPH] ensureWidget → creating widget");
+
+  function setPanelOpen(panel, isOpen) {
+    panel.hidden = !isOpen;
+    panel.style.display = isOpen ? "block" : "none";
+    panel.setAttribute("aria-hidden", String(!isOpen));
+  }
 
   const root = document.createElement("div");
   root.id = "pph-widget";
@@ -179,29 +170,37 @@ function ensureWidget() {
     '  <header><strong>Property Price History</strong><button id="pph-close" type="button">x</button></header>',
     '  <div id="pph-current"></div>',
     '  <ol id="pph-list"></ol>',
-    '</section>'
+    "</section>",
   ].join("");
 
   document.documentElement.appendChild(root);
 
-  root.querySelector("#pph-toggle")?.addEventListener("click", () => {
+  const panel = root.querySelector("#pph-panel");
+  if (panel) {
+    setPanelOpen(panel, false);
+  }
+
+  root.querySelector("#pph-toggle")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     const panel = root.querySelector("#pph-panel");
     if (!panel) {
       return;
     }
-    panel.hidden = !panel.hidden;
+    setPanelOpen(panel, panel.hidden);
   });
 
-  root.querySelector("#pph-close")?.addEventListener("click", () => {
+  root.querySelector("#pph-close")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     const panel = root.querySelector("#pph-panel");
     if (panel) {
-      panel.hidden = true;
+      setPanelOpen(panel, false);
     }
   });
 }
 
 function renderHistory(item) {
-  console.log("[PPH] renderHistory → entries:", item?.entries?.length ?? 0);
   ensureWidget();
   const current = document.getElementById("pph-current");
   const list = document.getElementById("pph-list");
@@ -215,7 +214,6 @@ function renderHistory(item) {
   const first = entries[0];
 
   if (!latest) {
-    console.log("[PPH] renderHistory ← no entries, showing empty state");
     current.textContent = "No detected price yet on this page.";
     list.innerHTML = "";
     return;
@@ -235,9 +233,7 @@ function renderHistory(item) {
 }
 
 async function captureAndStore() {
-  console.log("[PPH] captureAndStore → url:", location.href);
   if (!isLikelyPropertyPage()) {
-    console.log("[PPH] captureAndStore ← skipped (not a property page)");
     return;
   }
 
@@ -249,10 +245,11 @@ async function captureAndStore() {
   }
 
   latestParsed = parsed;
-  const title = config?.titleSelector ? findTextBySelector(config.titleSelector) : document.title;
-  console.log("[PPH] captureAndStore   title:", title, "| price:", parsed.price, parsed.currency);
+  const title = config?.titleSelector
+    ? findTextBySelector(config.titleSelector)
+    : document.title;
 
-  const recordResponse = await chrome.runtime.sendMessage({
+  await chrome.runtime.sendMessage({
     type: "RECORD_PRICE",
     payload: {
       pageUrl: sanitizeUrl(location.href),
@@ -260,16 +257,13 @@ async function captureAndStore() {
       price: parsed.price,
       raw: parsed.raw,
       currency: parsed.currency,
-      source: parsed.source
-    }
+      source: parsed.source,
+    },
   });
-  console.log("[PPH] captureAndStore   RECORD_PRICE response:", recordResponse);
-
   const history = await chrome.runtime.sendMessage({
     type: "GET_HISTORY",
-    pageUrl: sanitizeUrl(location.href)
+    pageUrl: sanitizeUrl(location.href),
   });
-  console.log("[PPH] captureAndStore   GET_HISTORY response:", history);
 
   if (history?.ok) {
     renderHistory(history.item);
@@ -279,7 +273,6 @@ async function captureAndStore() {
 }
 
 function observeAndRecapture() {
-  console.log("[PPH] observeAndRecapture → setting up MutationObserver");
   let timeout = null;
   const observer = new MutationObserver(() => {
     if (timeout) {
@@ -287,13 +280,13 @@ function observeAndRecapture() {
     }
     timeout = setTimeout(() => {
       captureAndStore().catch(() => {});
-    }, 1200);
+    }, 1000  * 5);
   });
 
   observer.observe(document.documentElement, {
     childList: true,
     subtree: true,
-    characterData: true
+    characterData: true,
   });
 }
 
@@ -301,6 +294,8 @@ if (!hasInitialized) {
   hasInitialized = true;
   console.log("[PPH] content script initializing on:", location.href);
   ensureWidget();
-  captureAndStore().catch((e) => console.error("[PPH] captureAndStore error:", e));
+  captureAndStore().catch((e) =>
+    console.error("[PPH] captureAndStore error:", e),
+  );
   observeAndRecapture();
 }

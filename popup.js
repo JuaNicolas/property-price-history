@@ -27,7 +27,7 @@ function formatMoney(value, currency) {
     return new Intl.NumberFormat(undefined, {
       style: currency ? "currency" : "decimal",
       currency: currency || undefined,
-      maximumFractionDigits: 0
+      maximumFractionDigits: 0,
     }).format(value);
   } catch {
     return `${currency ? `${currency} ` : ""}${Math.round(value).toLocaleString()}`;
@@ -36,7 +36,6 @@ function formatMoney(value, currency) {
 
 async function getActiveTab() {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  console.log("[PPH] getActiveTab ←", tabs[0]?.url ?? "no active tab");
   return tabs[0] || null;
 }
 
@@ -44,7 +43,6 @@ let clearArmedUntil = 0;
 let statusTimer = null;
 
 function setStatus(message, variant = "") {
-  console.log("[PPH] setStatus:", message, variant ? `(${variant})` : "");
   const el = document.getElementById("status");
   if (!el) {
     return;
@@ -68,7 +66,6 @@ function setStatus(message, variant = "") {
 }
 
 function renderHistory(targetUrl, item) {
-  console.log("[PPH] renderHistory → url:", targetUrl, "| entries:", item?.entries?.length ?? "no item");
   const summaryEl = document.getElementById("summary");
   const entriesEl = document.getElementById("entries");
   const urlEl = document.getElementById("url");
@@ -81,8 +78,8 @@ function renderHistory(targetUrl, item) {
   urlEl.textContent = targetUrl;
 
   if (!item || !Array.isArray(item.entries) || item.entries.length === 0) {
-    console.log("[PPH] renderHistory ← no entries, showing empty state");
-    summaryEl.textContent = "No data yet for this page. Open a property listing page and refresh.";
+    summaryEl.textContent =
+      "No data yet for this page. Open a property listing page and refresh.";
     entriesEl.innerHTML = "";
     return;
   }
@@ -96,7 +93,7 @@ function renderHistory(targetUrl, item) {
     item.title || "Property",
     `Latest: ${formatMoney(latest.price, latest.currency)}`,
     `${trend}: ${formatMoney(Math.abs(delta), latest.currency)} since first record`,
-    `Snapshots: ${item.entries.length}`
+    `Snapshots: ${item.entries.length}`,
   ].join("\n");
 
   entriesEl.innerHTML = item.entries
@@ -111,7 +108,6 @@ function renderHistory(targetUrl, item) {
 }
 
 async function refreshCurrent() {
-  console.log("[PPH] refreshCurrent →");
   const tab = await getActiveTab();
   const pageUrl = sanitizeUrl(tab?.url || "");
 
@@ -121,17 +117,19 @@ async function refreshCurrent() {
     return { pageUrl: "" };
   }
 
-  const response = await chrome.runtime.sendMessage({ type: "GET_HISTORY", pageUrl });
-  console.log("[PPH] refreshCurrent ← GET_HISTORY response:", response);
+  const response = await chrome.runtime.sendMessage({
+    type: "GET_HISTORY",
+    pageUrl,
+  });
   renderHistory(pageUrl, response?.item || null);
 
   return { pageUrl };
 }
 
 async function copyAllHistory() {
-  console.log("[PPH] copyAllHistory →");
-  const response = await chrome.runtime.sendMessage({ type: "GET_ALL_HISTORY" });
-  console.log("[PPH] copyAllHistory ← GET_ALL_HISTORY response ok:", response?.ok, "| keys:", Object.keys(response?.history ?? {}).length);
+  const response = await chrome.runtime.sendMessage({
+    type: "GET_ALL_HISTORY",
+  });
   if (!response?.ok) {
     setStatus("Could not read history.", "error");
     return;
@@ -148,7 +146,6 @@ async function copyAllHistory() {
 }
 
 async function clearCurrent() {
-  console.log("[PPH] clearCurrent →");
   const { pageUrl } = await refreshCurrent();
   if (!pageUrl) {
     console.warn("[PPH] clearCurrent ← aborted, no page URL");
@@ -158,28 +155,32 @@ async function clearCurrent() {
   const now = Date.now();
   if (now > clearArmedUntil) {
     clearArmedUntil = now + 4000;
-    console.log("[PPH] clearCurrent ← armed, waiting for second click");
     setStatus("Click Clear again within 4s to confirm.");
     return;
   }
 
   clearArmedUntil = 0;
-  const clearResponse = await chrome.runtime.sendMessage({ type: "CLEAR_CURRENT", pageUrl });
-  console.log("[PPH] clearCurrent ← CLEAR_CURRENT response:", clearResponse);
+  await chrome.runtime.sendMessage({ type: "CLEAR_CURRENT", pageUrl });
   setStatus("Current page history cleared.", "success");
   await refreshCurrent();
 }
 
 document.getElementById("refresh")?.addEventListener("click", () => {
-  refreshCurrent().catch(() => {console.log("Failed to refresh history for current page.");});
+  refreshCurrent().catch((error) => {
+    console.error("[PPH] refresh click handler error:", error);
+  });
 });
 
 document.getElementById("copy")?.addEventListener("click", () => {
-  copyAllHistory().catch(() => {console.log("Failed to refresh history for current page.");});
+  copyAllHistory().catch((error) => {
+    console.error("[PPH] copy click handler error:", error);
+  });
 });
 
 document.getElementById("clear")?.addEventListener("click", () => {
-  clearCurrent().catch(() => {console.log("Failed to refresh history for current page.");});
+  clearCurrent().catch((error) => {
+    console.error("[PPH] clear click handler error:", error);
+  });
 });
 
 document.getElementById("open-options")?.addEventListener("click", () => {

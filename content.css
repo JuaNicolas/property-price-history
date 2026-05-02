@@ -66,3 +66,7 @@
   font-size: 12px;
   padding: 5px 0;
 }
+
+#pph-panel[hidden] {
+  display: none !important;
+}
