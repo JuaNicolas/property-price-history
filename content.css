@@ -1,0 +1,68 @@
+#pph-widget {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483646;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+#pph-toggle {
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0f766e, #0891b2);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+#pph-panel {
+  margin-top: 8px;
+  width: min(320px, 85vw);
+  max-height: 55vh;
+  overflow: auto;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+#pph-panel header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f8fafc;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+#pph-panel header button {
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#pph-current {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #334155;
+}
+
+#pph-list {
+  margin: 0;
+  padding: 0 12px 12px 28px;
+}
+
+#pph-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  padding: 5px 0;
+}

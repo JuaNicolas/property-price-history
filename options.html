@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Property Price History - Options</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Site Selector Configuration</h1>
+      <p>
+        If a website does not auto-detect price correctly, add CSS selectors for that hostname.
+      </p>
+
+      <form id="config-form">
+        <label>
+          Hostname
+          <input id="hostname" placeholder="example.com" required />
+        </label>
+        <label>
+          Price selector
+          <input id="price-selector" placeholder=".listing-price" required />
+        </label>
+        <label>
+          Title selector (optional)
+          <input id="title-selector" placeholder="h1" />
+        </label>
+        <button type="submit">Save config</button>
+      </form>
+
+      <h2>Saved Host Configurations</h2>
+      <ul id="config-list"></ul>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

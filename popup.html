@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Property Price History</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Property Price History</h1>
+      <p id="url" class="muted"></p>
+      <div id="summary" class="card">No data yet for this page.</div>
+
+      <div class="actions">
+        <button id="refresh">Refresh</button>
+        <button id="clear" class="danger">Clear Page History</button>
+        <button id="copy">Copy All JSON</button>
+      </div>
+      <p id="status" class="status" aria-live="polite"></p>
+
+      <ol id="entries"></ol>
+
+      <footer>
+        <button id="open-options" class="link">Configure site selectors</button>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
